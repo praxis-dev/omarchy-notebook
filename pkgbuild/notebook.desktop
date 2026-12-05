@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Notebook
+Comment=Notes in sections
+Comment[ru]=Заметки по разделам
+Exec=notebook
+Icon=notebook
+Terminal=false
+Categories=Utility;Office;
+StartupWMClass=notebook
