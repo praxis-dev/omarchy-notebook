@@ -280,6 +280,31 @@ private slots:
         QCOMPARE(backend.section(), one);
     }
 
+    void zoomIsBoundedAndKept()
+    {
+        QTemporaryDir dir;
+        {
+            Backend backend(dir.filePath("notes.json"));
+            QCOMPARE(backend.zoom(), 1.0);
+            QSignalSpy spy(&backend, &Backend::zoomChanged);
+            backend.setZoom(backend.zoom() + 0.1);
+            backend.setZoom(backend.zoom() + 0.1);
+            QCOMPARE(backend.zoom(), 1.2);
+            QCOMPARE(spy.count(), 2);
+            backend.setZoom(9);
+            QCOMPARE(backend.zoom(), 2.5);
+            backend.setZoom(0.1);
+            QCOMPARE(backend.zoom(), 0.7);
+            backend.setZoom(1.3);
+            QVERIFY(backend.sectionsShown() && backend.notesShown());
+            backend.setNotesShown(false);
+        }
+        Backend again(dir.filePath("notes.json"));
+        QCOMPARE(again.zoom(), 1.3);
+        QVERIFY(again.sectionsShown());
+        QVERIFY(!again.notesShown());
+    }
+
     void backendFollowsAChangeFromOutside()
     {
         QTemporaryDir dir;

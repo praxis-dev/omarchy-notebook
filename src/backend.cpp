@@ -2,6 +2,13 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QSettings>
+#include <QStandardPaths>
+#include <cmath>
+
+namespace {
+const double MinZoom = 0.7, MaxZoom = 2.5;
+}
 
 Backend::Backend(const QString &path, QObject *parent) : QObject(parent), m_store(path) {
     m_debounce.setSingleShot(true);
@@ -11,7 +18,45 @@ Backend::Backend(const QString &path, QObject *parent) : QObject(parent), m_stor
     connect(&m_debounce, &QTimer::timeout, this, &Backend::reload);
 
     QDir().mkpath(QFileInfo(m_store.path()).absolutePath());
+
+    // Settings are not notes: they live in the config folder. With a notes
+    // file of its own (a test), the settings stay beside it.
+    m_settingsPath = path.isEmpty()
+        ? QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/notebook/settings.ini"
+        : QFileInfo(path).absolutePath() + "/settings.ini";
+    const double zoom = QSettings(m_settingsPath, QSettings::IniFormat).value("zoom", 1.0).toDouble();
+    m_zoom = std::isfinite(zoom) ? qBound(MinZoom, zoom, MaxZoom) : 1.0;
+    const QSettings settings(m_settingsPath, QSettings::IniFormat);
+    m_sectionsShown = settings.value("sectionsShown", true).toBool();
+    m_notesShown = settings.value("notesShown", true).toBool();
+
     reload();
+}
+
+void Backend::setZoom(double zoom) {
+    // In whole tenths, so ten steps up and ten down end where they began.
+    zoom = qBound(MinZoom, std::round(zoom * 10.0) / 10.0, MaxZoom);
+    if (qFuzzyCompare(zoom, m_zoom))
+        return;
+    m_zoom = zoom;
+    QSettings(m_settingsPath, QSettings::IniFormat).setValue("zoom", m_zoom);
+    emit zoomChanged();
+}
+
+void Backend::setSectionsShown(bool shown) {
+    if (shown == m_sectionsShown)
+        return;
+    m_sectionsShown = shown;
+    QSettings(m_settingsPath, QSettings::IniFormat).setValue("sectionsShown", shown);
+    emit panesChanged();
+}
+
+void Backend::setNotesShown(bool shown) {
+    if (shown == m_notesShown)
+        return;
+    m_notesShown = shown;
+    QSettings(m_settingsPath, QSettings::IniFormat).setValue("notesShown", shown);
+    emit panesChanged();
 }
 
 // A save replaces the file, which drops it from the watch; the folder stays

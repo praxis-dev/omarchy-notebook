@@ -28,6 +28,12 @@
   "Rename the section": "Переименовать раздел",
   "Delete the section with its notes": "Удалить раздел вместе с заметками",
   "Put the last deleted back": "Вернуть последнее удалённое",
+  "Focus": "Фокус",
+  "Focus: hide or show both lists": "Фокус: скрыть или показать оба списка",
+  "Hide or show the sections": "Скрыть или показать разделы",
+  "Hide or show the notes": "Скрыть или показать заметки",
+  "Larger or smaller": "Крупнее или мельче",
+  "Normal size": "Обычный размер",
   "Show or hide this list": "Показать или скрыть этот список",
   "Quit": "Выйти"
 }

@@ -19,6 +19,9 @@ class Backend : public QObject {
     Q_PROPERTY(int noteCount READ noteCount NOTIFY changed)
     Q_PROPERTY(bool canRestore READ canRestore NOTIFY changed)
     Q_PROPERTY(QString problem READ problem NOTIFY changed)
+    Q_PROPERTY(double zoom READ zoom WRITE setZoom NOTIFY zoomChanged)
+    Q_PROPERTY(bool sectionsShown READ sectionsShown WRITE setSectionsShown NOTIFY panesChanged)
+    Q_PROPERTY(bool notesShown READ notesShown WRITE setNotesShown NOTIFY panesChanged)
 
 public:
     explicit Backend(const QString &path = {}, QObject *parent = nullptr);
@@ -36,6 +39,14 @@ public:
     int noteCount() const { return m_data.notes.size(); }
     bool canRestore() const { return !m_data.trash.isEmpty(); }
     QString problem() const { return m_problem; }
+    // The scale of the window, kept between runs: 1 is the normal size.
+    double zoom() const { return m_zoom; }
+    void setZoom(double zoom);
+    // Which of the two lists beside the note are open; kept between runs.
+    bool sectionsShown() const { return m_sectionsShown; }
+    void setSectionsShown(bool shown);
+    bool notesShown() const { return m_notesShown; }
+    void setNotesShown(bool shown);
 
     Q_INVOKABLE bool has(const QString &id) const;
     // id, section, title and text; empty when there is no such note.
@@ -55,6 +66,8 @@ public:
 
 signals:
     void changed();
+    void zoomChanged();
+    void panesChanged();
 
 private:
     void finish(bool ok, const QString &error);
@@ -64,6 +77,9 @@ private:
     Store::Data m_data;
     QVariantList m_sections, m_notes;
     QString m_section, m_query, m_problem;
+    QString m_settingsPath;
+    double m_zoom = 1.0;
+    bool m_sectionsShown = true, m_notesShown = true;
     QFileSystemWatcher m_watcher;
     QTimer m_debounce;
 };

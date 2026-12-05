@@ -33,6 +33,8 @@ ApplicationWindow {
 
     readonly property var notes: backend.notes
     readonly property var sections: backend.sections
+    // Focus: both lists are away and the note has the whole window.
+    readonly property bool focusMode: !backend.sectionsShown && !backend.notesShown
     readonly property bool searching: backend.query.trim() !== ""
     readonly property bool writing: titleInput.activeFocus || body.activeFocus
     readonly property bool typing: writing || sectionInput.input.activeFocus || searchInput.input.activeFocus
@@ -189,6 +191,7 @@ ApplicationWindow {
     }
 
     function newSection() {
+        backend.sectionsShown = true
         renamingId = ""
         sectionInput.text = ""
         sectionInput.take()
@@ -198,6 +201,7 @@ ApplicationWindow {
         const index = sectionIndex(backend.section)
         if (index < 0)
             return
+        backend.sectionsShown = true
         renamingId = backend.section
         sectionInput.text = sections[index].name
         sectionInput.takeAll()
@@ -233,6 +237,25 @@ ApplicationWindow {
         keys.forceActiveFocus()
     }
 
+    // A list that goes away gives the keys back, so no hidden field has them.
+    function showSections(shown) {
+        if (!shown && sectionInput.input.activeFocus)
+            leaveSectionInput()
+        backend.sectionsShown = shown
+    }
+
+    function showNotes(shown) {
+        if (!shown && searchInput.input.activeFocus)
+            keys.forceActiveFocus()
+        backend.notesShown = shown
+    }
+
+    function toggleFocus() {
+        const show = focusMode
+        showSections(show)
+        showNotes(show)
+    }
+
     function restore() {
         if (!backend.canRestore)
             return
@@ -259,13 +282,21 @@ ApplicationWindow {
     // Typing is saved by itself, a moment after the last key.
     Timer { id: saveTimer; interval: 600; onTriggered: win.flush() }
 
+    // The scale works while typing too.
+    Shortcut { sequence: "Ctrl+1"; context: Qt.ApplicationShortcut; onActivated: win.showSections(!backend.sectionsShown) }
+    Shortcut { sequence: "Ctrl+2"; context: Qt.ApplicationShortcut; onActivated: win.showNotes(!backend.notesShown) }
+    Shortcut { sequence: "Ctrl+Shift+F"; context: Qt.ApplicationShortcut; onActivated: win.toggleFocus() }
+    Shortcut { sequence: "F"; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: win.toggleFocus() }
+    Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+=", "Ctrl+Shift+=", "Ctrl+Shift++"]; context: Qt.ApplicationShortcut; onActivated: backend.zoom += 0.1 }
+    Shortcut { sequences: [StandardKey.ZoomOut]; context: Qt.ApplicationShortcut; onActivated: backend.zoom -= 0.1 }
+    Shortcut { sequence: "Ctrl+0"; context: Qt.ApplicationShortcut; onActivated: backend.zoom = 1 }
     Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: win.helpVisible = !win.helpVisible }
     Shortcut { sequence: "Escape"; context: Qt.ApplicationShortcut; enabled: win.helpVisible; onActivated: win.helpVisible = false }
     Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: { win.flush(); Qt.quit() } }
     Shortcut { sequence: "N"; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: win.newNote() }
     Shortcut { sequence: "S"; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: win.newSection() }
     Shortcut { sequence: "R"; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: win.renameSection() }
-    Shortcut { sequence: "/"; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: searchInput.takeAll() }
+    Shortcut { sequence: "/"; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: { backend.notesShown = true; searchInput.takeAll() } }
     Shortcut { sequences: ["E", "Return", "Enter"]; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: win.editNote() }
     Shortcut { sequences: ["D", "Delete"]; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: win.removeNote(win.openId) }
     Shortcut { sequences: ["Shift+D", "Shift+Delete"]; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: win.removeSection(backend.section) }
@@ -283,10 +314,42 @@ ApplicationWindow {
         color: theme.line
     }
 
-    component Divider: Rectangle {
+    // The line between two panes, with a small arrow on it that closes and
+    // opens the list on its near side.
+    component Handle: Item {
+        id: handle
+        property bool open: true
+        signal toggled()
+
         Layout.fillHeight: true
-        width: 1
-        color: theme.line
+        implicitWidth: 16
+
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 1
+            height: parent.height
+            color: theme.line
+        }
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 7
+            width: 16
+            height: 22
+            radius: Math.min(4, theme.radius)
+            color: handleHover.hovered ? theme.surface : theme.background
+            border.width: 1
+            border.color: handleHover.hovered ? theme.dim : theme.line
+
+            Label {
+                anchors.centerIn: parent
+                // Points the way the list will go; mirrored with the window.
+                text: handle.open !== (Qt.application.layoutDirection === Qt.RightToLeft) ? "‹" : "›"
+                font.pixelSize: 13
+                color: handleHover.hovered ? theme.foreground : theme.dim
+            }
+        }
+        HoverHandler { id: handleHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: handle.toggled() }
     }
 
     // One line to type in, boxed, with its hint shown while it is empty.
@@ -364,7 +427,12 @@ ApplicationWindow {
     // application's layout direction.
     Item {
         id: keys
-        anchors.fill: parent
+        // Laid out at the window's size divided by the scale, then drawn at
+        // the scale: everything grows together and still fills the window.
+        width: parent.width / backend.zoom
+        height: parent.height / backend.zoom
+        scale: backend.zoom
+        transformOrigin: Item.TopLeft
         focus: true
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
@@ -391,12 +459,35 @@ ApplicationWindow {
                     spacing: 2
                     Label { text: "Notebook"; font.pixelSize: 16; font.bold: true }
                     Label {
+                        Layout.fillWidth: true
                         text: win.metaText
                         font.pixelSize: 13
                         font.capitalization: Font.AllUppercase
                         font.letterSpacing: 1.5
                         color: theme.dim
+                        elide: Text.ElideRight
                     }
+                }
+
+                // Focus: the note alone. Boxed while it is on.
+                Rectangle {
+                    implicitWidth: focusLabel.implicitWidth + 20
+                    height: 28
+                    radius: Math.min(4, theme.radius)
+                    color: win.focusMode || focusHover.hovered ? theme.surface : "transparent"
+                    border.width: 1
+                    border.color: win.focusMode ? theme.dim : "transparent"
+
+                    Label {
+                        id: focusLabel
+                        anchors.centerIn: parent
+                        text: qsTr("Focus")
+                        font.pixelSize: 13
+                        font.bold: win.focusMode
+                        color: win.focusMode ? theme.foreground : theme.dim
+                    }
+                    HoverHandler { id: focusHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: win.toggleFocus() }
                 }
             }
 
@@ -415,10 +506,11 @@ ApplicationWindow {
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 16
+                spacing: 8
 
                 // Sections.
                 ColumnLayout {
+                    visible: backend.sectionsShown
                     Layout.preferredWidth: 210
                     Layout.maximumWidth: 210
                     Layout.fillHeight: true
@@ -492,10 +584,11 @@ ApplicationWindow {
                     }
                 }
 
-                Divider {}
+                Handle { open: backend.sectionsShown; onToggled: win.showSections(!backend.sectionsShown) }
 
                 // The notes of the section, or what the search found.
                 ColumnLayout {
+                    visible: backend.notesShown
                     Layout.preferredWidth: 290
                     Layout.maximumWidth: 290
                     Layout.fillHeight: true
@@ -626,11 +719,12 @@ ApplicationWindow {
                     }
                 }
 
-                Divider {}
+                Handle { open: backend.notesShown; onToggled: win.showNotes(!backend.notesShown) }
 
                 // The open note: its title, then its text.
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.leftMargin: 8
                     Layout.fillHeight: true
                     spacing: 10
 
@@ -785,6 +879,11 @@ ApplicationWindow {
                             ["R", qsTr("Rename the section")],
                             ["Shift + D", qsTr("Delete the section with its notes")],
                             ["Ctrl + Z", qsTr("Put the last deleted back")],
+                            ["F", qsTr("Focus: hide or show both lists")],
+                            ["Ctrl + 1", qsTr("Hide or show the sections")],
+                            ["Ctrl + 2", qsTr("Hide or show the notes")],
+                            ["Ctrl + + −", qsTr("Larger or smaller")],
+                            ["Ctrl + 0", qsTr("Normal size")],
                             ["?", qsTr("Show or hide this list")],
                             ["Q", qsTr("Quit")]
                         ]

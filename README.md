@@ -10,6 +10,9 @@ name yet.
 - **Window** (`notebook`, in the app list as Notebook): sections on the
   left, the notes of the open section in the middle, the open note on the
   right. A note is a title and plain text. What you type is saved by itself.
+- **Focus** hides both lists and leaves the note alone in the window. Each
+  list also closes and opens by itself, with the arrow on the line beside
+  it. What is open, and the size, are kept between runs.
 - **Search** goes through the notes of every section, titles and text.
 - **Commands** for scripts and agents: `notebook sections`, `list`, `show`,
   `add`, `edit`, `delete`, `add-section`, `rename-section`,
@@ -49,6 +52,11 @@ bin/install --user   # or: into your home folder, no password
 | R | Rename the section |
 | Shift + D | Delete the section with its notes |
 | Ctrl + Z | Put the last deleted note or section back |
+| F (or Ctrl + Shift + F while writing) | Focus: hide or show both lists, so the note has the window |
+| Ctrl + 1 | Hide or show the sections |
+| Ctrl + 2 | Hide or show the notes |
+| Ctrl + Plus, Ctrl + Minus | Make everything larger or smaller; the size is kept |
+| Ctrl + 0 | Back to the normal size |
 | ? | Show the keys |
 | Q | Quit |
 
