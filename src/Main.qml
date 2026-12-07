@@ -37,6 +37,11 @@ ApplicationWindow {
     readonly property bool focusMode: !backend.sectionsShown && !backend.notesShown
     readonly property bool searching: backend.query.trim() !== ""
     readonly property bool writing: titleInput.activeFocus || body.activeFocus
+    // The field with the keys: "section", "search", "title", "text" or "".
+    readonly property string field: sectionInput.input.activeFocus ? "section"
+                                  : searchInput.input.activeFocus ? "search"
+                                  : titleInput.activeFocus ? "title"
+                                  : body.activeFocus ? "text" : ""
     readonly property bool typing: writing || sectionInput.input.activeFocus || searchInput.input.activeFocus
 
     readonly property string metaText: {
@@ -266,6 +271,50 @@ ApplicationWindow {
         justDeleted = false
     }
 
+    // The fields Tab goes through, in the order they stand in the window.
+    // A field in a hidden list, or of a note that is not open, is not one.
+    function tabFields() {
+        const fields = []
+        if (backend.sectionsShown)
+            fields.push(sectionInput.input)
+        if (backend.notesShown)
+            fields.push(searchInput.input)
+        if (openId !== "")
+            fields.push(titleInput, body)
+        return fields
+    }
+
+    // Tab goes to the next field and Shift + Tab to the one before, round
+    // and round. From outside the fields, Tab starts at the note's title and
+    // Shift + Tab at its text.
+    function tab(by) {
+        const fields = tabFields()
+        if (fields.length === 0)
+            return
+        let from = -1
+        for (let i = 0; i < fields.length; i++)
+            if (fields[i].activeFocus)
+                from = i
+        let to
+        if (from >= 0)
+            to = (from + by + fields.length) % fields.length
+        else if (openId !== "")
+            to = fields.indexOf(by > 0 ? titleInput : body)
+        else
+            to = by > 0 ? 0 : fields.length - 1
+        // A rename that is left is dropped, like with Escape.
+        if (sectionInput.input.activeFocus && renamingId !== "") {
+            renamingId = ""
+            sectionInput.text = ""
+        }
+        const field = fields[to]
+        field.forceActiveFocus(by > 0 ? Qt.TabFocusReason : Qt.BacktabFocusReason)
+        // A one-line field is taken whole, so typing replaces it; the text
+        // of the note keeps its cursor.
+        if (field !== body)
+            field.selectAll()
+    }
+
     // Escape leaves the editor; what was typed is saved.
     function leaveEditor() {
         flush()
@@ -290,6 +339,9 @@ ApplicationWindow {
     Shortcut { sequences: [StandardKey.ZoomIn, "Ctrl+=", "Ctrl+Shift+=", "Ctrl+Shift++"]; context: Qt.ApplicationShortcut; onActivated: backend.zoom += 0.1 }
     Shortcut { sequences: [StandardKey.ZoomOut]; context: Qt.ApplicationShortcut; onActivated: backend.zoom -= 0.1 }
     Shortcut { sequence: "Ctrl+0"; context: Qt.ApplicationShortcut; onActivated: backend.zoom = 1 }
+    // Tab moves between the fields, also from the text of the note.
+    Shortcut { sequence: "Tab"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible; onActivated: win.tab(1) }
+    Shortcut { sequences: ["Shift+Tab", "Shift+Backtab"]; context: Qt.ApplicationShortcut; enabled: !win.helpVisible; onActivated: win.tab(-1) }
     Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: win.helpVisible = !win.helpVisible }
     Shortcut { sequence: "Escape"; context: Qt.ApplicationShortcut; enabled: win.helpVisible; onActivated: win.helpVisible = false }
     Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; enabled: !win.typing; onActivated: { win.flush(); Qt.quit() } }
@@ -806,6 +858,10 @@ ApplicationWindow {
                             onTextChanged: win.touch()
                             onCursorRectangleChanged: if (activeFocus) bodyFlick.follow(cursorRectangle)
                             Keys.onEscapePressed: win.leaveEditor()
+                            // A text field keeps Tab from the shortcuts to
+                            // write it; here it goes on to the next field.
+                            Keys.onTabPressed: win.tab(1)
+                            Keys.onBacktabPressed: win.tab(-1)
 
                             Label {
                                 visible: body.text === "" && !body.activeFocus
@@ -870,6 +926,7 @@ ApplicationWindow {
                             ["N", qsTr("New note")],
                             ["Enter", qsTr("Write in the note")],
                             ["Esc", qsTr("Leave the text; it is saved")],
+                            ["Tab", qsTr("Next field; with Shift, the one before")],
                             ["↑ ↓", qsTr("Move through the notes")],
                             ["← →", qsTr("Move through the sections")],
                             ["Alt + ↑ ↓", qsTr("Move the note up or down")],

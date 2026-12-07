@@ -346,6 +346,58 @@ private slots:
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join("\n")));
     }
 
+    void tabGoesThroughTheFields()
+    {
+        QTemporaryDir dir;
+        Translator translator(dir.filePath("language"));
+        Theme theme(dir.path());
+        Backend backend(dir.filePath("notes.json"));
+        backend.save(backend.addNote("Peas"), "Peas", "Sow in March");
+
+        if (QQuickStyle::name() != "Material")
+            QQuickStyle::setStyle("Material");
+        QQmlApplicationEngine engine;
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &backend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QWindow *window = qobject_cast<QWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        const auto field = [window] { return window->property("field").toString(); };
+
+        // Outside the fields, Tab starts at the title of the open note.
+        QCOMPARE(field(), QString());
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(field(), QString("title"));
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(field(), QString("text"));
+        // Tab leaves the text of the note and adds nothing to it.
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(field(), QString("section"));
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(field(), QString("search"));
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(field(), QString("title"));
+        QTest::keyClick(window, Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(field(), QString("search"));
+
+        // A hidden list is passed over.
+        QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier | Qt::ShiftModifier);
+        QVERIFY(!backend.sectionsShown() && !backend.notesShown());
+        QCOMPARE(field(), QString());
+        QTest::keyClick(window, Qt::Key_Backtab, Qt::ShiftModifier);
+        QCOMPARE(field(), QString("text"));
+        QTest::keyClick(window, Qt::Key_Tab);
+        QCOMPARE(field(), QString("title"));
+        QTest::keyClick(window, Qt::Key_Escape);
+        QCOMPARE(field(), QString());
+        QCOMPARE(backend.note(backend.notes()[0].toMap().value("id").toString()).value("text").toString(),
+                 QString("Sow in March"));
+    }
+
     void themeFallsBack()
     {
         QTemporaryDir dir;

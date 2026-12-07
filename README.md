@@ -43,6 +43,7 @@ bin/install --user   # or: into your home folder, no password
 | N | New note |
 | Enter (or E) | Write in the note |
 | Esc | Leave the text; it is saved |
+| Tab, Shift + Tab | Go to the next field or the one before: section name, search, title, text, and round again. Outside the fields, Tab starts at the title |
 | Up, Down (or K, J) | Move through the notes |
 | Left, Right (or H, L) | Move through the sections |
 | Alt + Up, Alt + Down | Move the note up or down |
