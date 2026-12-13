@@ -2,7 +2,7 @@
 
 A note-taking app for Omarchy: a window (`notebook`, C++ and Qt Quick) and
 commands, on one notes file. "Notebook" is a placeholder name; the real name
-is not chosen. Private for now. Keep personal details out of code, tests,
+is not chosen. Public. Keep personal details out of code, tests,
 commits and pictures: the pictures use made-up notes.
 
 Makase (`../omarchy-makase`) is the design reference: same header, hairlines,
