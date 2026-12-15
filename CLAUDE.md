@@ -5,7 +5,7 @@ commands, on one notes file. "Notebook" is a placeholder name; the real name
 is not chosen. Public. Keep personal details out of code, tests,
 commits and pictures: the pictures use made-up notes.
 
-Makase (`../omarchy-makase`) is the design reference: same header, hairlines,
+Makase (`../taomarchy-makase`) is the design reference: same header, hairlines,
 rows, fields, key overlay, colors, wording and README shape. A change to the
 look here should keep the two alike.
 
